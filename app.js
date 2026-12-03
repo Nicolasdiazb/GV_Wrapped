@@ -154,8 +154,8 @@ function joinLabels(labels) {
   return labels.slice(0, -1).join(", ") + " y " + labels[labels.length - 1];
 }
 
-var MESA_FILE = "mesa.txt";
-var MESA_CAP = 500;
+var MESA_API = "https://keyvalue.immanuel.co/api/KeyVal";
+var MESA_CAP = 80;
 
 function blankProfile() {
   return { id: makeId(), name: "", word: "", moment: "", keeping: "", message: "", messageCreatedAt: "" };
@@ -231,89 +231,71 @@ function getText(url) {
     .finally(function () { clearTimeout(timer); });
 }
 
-function parseMesa(text) {
-  var source = String(text || "").replace(/^\uFEFF/, "");
-  if (source.indexOf("---") === 0) source = "\n" + source;
-  var parts = source.split(/\r?\n---\r?\n/);
-  var entries = [];
-  parts.forEach(function (part, index) {
-    if (index === 0 && part.indexOf("id: ") === -1) return;
-    var entry = parseMesaBlock(part);
-    if (entry) entries.push(entry);
-  });
-  if (entries.length > MESA_CAP) entries = entries.slice(entries.length - MESA_CAP);
-  entries.sort(function (a, b) {
+function mesaKey() {
+  var key = window.MESA_CONFIG && window.MESA_CONFIG.mesaKey ? String(window.MESA_CONFIG.mesaKey).trim() : "";
+  return /^[a-zA-Z0-9]{16,80}$/.test(key) ? key : "";
+}
+
+function encodeMesa(text) {
+  var bytes = new TextEncoder().encode(text);
+  var binary = "";
+  for (var i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function decodeMesa(text) {
+  var b64 = String(text || "").replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  var binary = atob(b64);
+  var bytes = new Uint8Array(binary.length);
+  for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function sortEntries(entries) {
+  return entries.sort(function (a, b) {
     return String(a.createdAt).localeCompare(String(b.createdAt)) || a.name.localeCompare(b.name, "es");
   });
-  return entries;
 }
 
-function parseMesaBlock(part) {
-  var lines = String(part || "").replace(/^\r?\n/, "").split(/\r?\n/);
-  var fields = {};
-  var i = 0;
-  for (; i < lines.length; i += 1) {
-    if (lines[i] === "") {
-      i += 1;
-      break;
-    }
-    var match = /^(id|name|word|at|updated):\s?(.*)$/.exec(lines[i]);
-    if (!match) return null;
-    fields[match[1]] = match[2];
+function entriesFromStore(text) {
+  var raw = String(text || "").trim();
+  if (!raw || raw === "null" || raw === '""') return [];
+  var parsed = JSON.parse(raw);
+  if (typeof parsed === "string") {
+    if (!parsed) return [];
+    parsed = JSON.parse(decodeMesa(parsed));
   }
-  return normalizeEntry({
-    id: fields.id,
-    name: fields.name,
-    word: fields.word,
-    message: lines.slice(i).join("\n").replace(/\s+$/, ""),
-    createdAt: fields.at,
-    updatedAt: fields.updated
-  });
+  var list = Array.isArray(parsed) ? parsed : [];
+  return sortEntries(list.map(normalizeEntry).filter(Boolean));
 }
 
-function mesaMessageLines(message) {
-  return String(message || "").split(/\r?\n/).map(function (line) {
-    return line === "---" ? " ---" : line;
-  }).join("\n");
-}
-
-function serializeMesa(entries) {
-  var chunks = [
-    "# Mesa messages. One block per person.",
-    "# id, name, word, at, updated, then a blank line, then the message.",
-    "# Delete a block to keep it out of the reading."
-  ];
-  entries.forEach(function (entry) {
-    chunks.push([
-      "---",
-      "id: " + entry.id,
-      "name: " + entry.name,
-      "word: " + entry.word,
-      "at: " + (entry.createdAt || ""),
-      "updated: " + (entry.updatedAt || ""),
-      "",
-      mesaMessageLines(entry.message)
-    ].join("\n"));
-  });
-  return chunks.join("\n") + "\n";
+function fitEntries(entries) {
+  var next = entries.slice();
+  if (next.length > MESA_CAP) next = next.slice(next.length - MESA_CAP);
+  while (next.length > 1 && encodeMesa(JSON.stringify(next)).length > 6500) next.shift();
+  return next;
 }
 
 function loadMesa() {
-  return getText(MESA_FILE + "?t=" + Date.now()).then(function (text) {
-    return { status: "ok", entries: parseMesa(text) };
+  if (!mesaKey()) return Promise.resolve({ status: "unconfigured", entries: [] });
+  return getText(MESA_API + "/GetValue/" + mesaKey() + "/mesa?t=" + Date.now()).then(function (text) {
+    return { status: "ok", entries: entriesFromStore(text) };
   }).catch(function () {
     return { status: "error", entries: [] };
   });
 }
 
-function putMesa(text) {
+function putMesa(entries) {
+  var packed = encodeMesa(JSON.stringify(entries));
+  var url = MESA_API + "/UpdateValue/" + mesaKey() + "/mesa/" + packed;
   var controller = new AbortController();
   var timer = setTimeout(function () { controller.abort(); }, 8000);
-  return fetch(MESA_FILE, {
-    method: "PUT",
+  return fetch(url, {
+    method: "POST",
     cache: "no-store",
-    headers: { "Content-Type": "text/plain;charset=UTF-8" },
-    body: text,
+    headers: { "Content-Type": "text/plain" },
+    body: "1",
     signal: controller.signal
   }).then(function (response) {
     return response.ok;
@@ -324,6 +306,7 @@ function putMesa(text) {
 
 function publishEntry() {
   var entry = localEntry();
+  if (!mesaKey()) return Promise.resolve({ ok: false, reason: "unconfigured" });
   if (!entry || !entry.word) return Promise.resolve({ ok: false, reason: "invalid" });
   return loadMesa().then(function (result) {
     if (result.status !== "ok") return { ok: false, reason: "error" };
@@ -337,8 +320,8 @@ function publishEntry() {
       createdAt: entry.createdAt || now,
       updatedAt: now
     });
-    next = parseMesa(serializeMesa(next));
-    return putMesa(serializeMesa(next)).then(function (saved) {
+    next = fitEntries(sortEntries(next));
+    return putMesa(next).then(function (saved) {
       if (!saved) return { ok: false, reason: "error" };
       return { ok: true, entries: next };
     });

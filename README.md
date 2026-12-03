@@ -16,7 +16,7 @@ grupo-wrapped/
   config.js       group name
   app.js          story, questions, mesa client
   styles.css
-  mesa.txt        shared messages, one block per person
+  mesa.txt        old text log, not used by the page
   mesa.gs         old Google Sheet script, not called by the page
   photos/         eight JPEGs used by the story
   README.md
@@ -28,26 +28,13 @@ Do not publish the parent desktop folder. It has unrelated files.
 
 Open `index.html` through any static host. A `file://` open is a poor check: fonts and the mesa request behave differently.
 
-The personal story works with or without shared messages. "Leer la mesa" reads `mesa.txt`.
+The personal story works with or without shared messages. "Leer la mesa" reads the shared store in `config.js`.
 
 ## Shared mesa
 
-`mesa.txt` is the shared store. The page loads it, so every device sees the same blocks.
+Messages are stored in a free key-value bin. `mesaKey` in `config.js` is that bin. Every device reads and writes the same list, so a message sent from one phone shows up on the others.
 
-```
----
-id: 123e4567-e89b-12d3-a456-426614174000
-name: Ana
-word: casa
-at: 2026-12-03T21:40:00.000Z
-updated: 2026-12-03T21:40:00.000Z
-
-El mensaje
-```
-
-One block per person. `id` matches `[A-Za-z0-9-]{8,60}`. Name, word, and message are trimmed to 40, 24, and 240 characters. Delete a block to keep it out of the reading. The same browser updates its own block. The id lives in `localStorage` under `gv-wrapped-profile`. The file is capped at 500 blocks.
-
-GitHub Pages only serves the file. A phone cannot save a new block back into the repository. Until that block is in `mesa.txt` on `main`, the page keeps the message on that phone and says it could not be saved to the shared mesa.
+Shared fields are name, word, and message. The id lives in `localStorage` under `gv-wrapped-profile`. The same browser updates its own entry. The list is capped so the save request stays small.
 
 ## What is shared and what stays on the phone
 
@@ -136,4 +123,4 @@ Live URL: https://nicolasdiazb.github.io/GV_Wrapped/
 
 Paths in `index.html` and `app.js` are relative (`styles.css`, `photos/...`), so they resolve under `/GV_Wrapped/`.
 
-`mesa.txt` is served with the rest of the site. `mesa.gs` is not called.
+The shared list is the key-value bin named in `config.js`. `mesa.txt` and `mesa.gs` are not called.
