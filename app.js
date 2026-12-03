@@ -258,18 +258,6 @@ function sortEntries(entries) {
   });
 }
 
-function entriesFromStore(text) {
-  var raw = String(text || "").trim();
-  if (!raw || raw === "null" || raw === '""') return [];
-  var parsed = JSON.parse(raw);
-  if (typeof parsed === "string") {
-    if (!parsed) return [];
-    parsed = JSON.parse(decodeMesa(parsed));
-  }
-  var list = Array.isArray(parsed) ? parsed : [];
-  return sortEntries(list.map(normalizeEntry).filter(Boolean));
-}
-
 function fitEntries(entries) {
   var next = entries.slice();
   if (next.length > MESA_CAP) next = next.slice(next.length - MESA_CAP);
@@ -277,31 +265,72 @@ function fitEntries(entries) {
   return next;
 }
 
+var MESA_CHUNK = 140;
+
+function mesaValue(text) {
+  var raw = String(text || "").trim();
+  if (!raw || raw === "null") return "";
+  return JSON.parse(raw);
+}
+
+function getMesaValue(name) {
+  return getText(MESA_API + "/GetValue/" + mesaKey() + "/" + name + "?t=" + Date.now()).then(mesaValue);
+}
+
+function putMesaValue(name, value) {
+  var url = MESA_API + "/UpdateValue/" + mesaKey() + "/" + name + "/" + value;
+  function once() {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 8000);
+    return fetch(url, {
+      method: "POST",
+      cache: "no-store",
+      body: new URLSearchParams(),
+      signal: controller.signal
+    }).then(function (response) {
+      return response.ok;
+    }).catch(function () {
+      return false;
+    }).finally(function () { clearTimeout(timer); });
+  }
+  return once().then(function (ok) {
+    return ok ? true : once();
+  });
+}
+
+function chunkMesa(entries) {
+  var packed = encodeMesa(JSON.stringify(entries));
+  var parts = [];
+  for (var i = 0; i < packed.length; i += MESA_CHUNK) parts.push(packed.slice(i, i + MESA_CHUNK));
+  return parts.length ? parts : [encodeMesa("[]")];
+}
+
 function loadMesa() {
   if (!mesaKey()) return Promise.resolve({ status: "unconfigured", entries: [] });
-  return getText(MESA_API + "/GetValue/" + mesaKey() + "/mesa?t=" + Date.now()).then(function (text) {
-    return { status: "ok", entries: entriesFromStore(text) };
+  return getMesaValue("n").then(function (count) {
+    var total = parseInt(count, 10);
+    if (!total) return { status: "ok", entries: [] };
+    var jobs = [];
+    for (var i = 0; i < total; i += 1) jobs.push(getMesaValue("c" + i));
+    return Promise.all(jobs).then(function (parts) {
+      var list = JSON.parse(decodeMesa(parts.join("")));
+      if (!Array.isArray(list)) list = [];
+      return { status: "ok", entries: sortEntries(list.map(normalizeEntry).filter(Boolean)) };
+    });
   }).catch(function () {
     return { status: "error", entries: [] };
   });
 }
 
 function putMesa(entries) {
-  var packed = encodeMesa(JSON.stringify(entries));
-  var url = MESA_API + "/UpdateValue/" + mesaKey() + "/mesa/" + packed;
-  var controller = new AbortController();
-  var timer = setTimeout(function () { controller.abort(); }, 8000);
-  return fetch(url, {
-    method: "POST",
-    cache: "no-store",
-    headers: { "Content-Type": "text/plain" },
-    body: "1",
-    signal: controller.signal
-  }).then(function (response) {
-    return response.ok;
-  }).catch(function () {
-    return false;
-  }).finally(function () { clearTimeout(timer); });
+  var parts = chunkMesa(entries);
+  var jobs = parts.map(function (part, index) {
+    return putMesaValue("c" + index, part);
+  });
+  return Promise.all(jobs).then(function (saved) {
+    if (saved.some(function (ok) { return !ok; })) return false;
+    return putMesaValue("n", String(parts.length));
+  });
 }
 
 function publishEntry() {
