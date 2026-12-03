@@ -118,7 +118,7 @@ Do not name people who appear in the photos. The only personal credit on screen 
 - Long figure numbers stay on one line. The zero is a large italic Fraunces glyph.
 - Questions and the message field are filled boxes with a full-width button.
 - Type: Fraunces for titles, Outfit for UI and the long numbers.
-- Colors come from the room: green chairs, navy, wood, cream paper, thin topographic lines.
+- Colors come from the mark: wine, cranberry, cream paper, candle gold, thin topographic lines.
 - Tap the right side to advance a story. Tap the left side, or the back arrow, to go back.
 
 ## Where to edit copy

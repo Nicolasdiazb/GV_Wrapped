@@ -8,6 +8,8 @@ var MESSAGE_MAX = 240;
 var STORAGE_KEY = "gv-wrapped-profile";
 var GROUP_NAME = (window.MESA_CONFIG && window.MESA_CONFIG.groupName) || "Grupo de vida";
 
+var LOGO = "logo.png";
+
 var PHOTOS = {
   salon: "photos/salon.jpg",
   circle: "photos/circle.jpg",
@@ -500,6 +502,12 @@ function contours() {
   return svg;
 }
 
+function brandMark(small) {
+  var img = el("img", { class: "brand-mark" + (small ? " is-sm" : ""), src: LOGO, alt: "" });
+  img.setAttribute("aria-hidden", "true");
+  return img;
+}
+
 function photoNode(src, className, alt) {
   var img = el("img", { class: "photo " + className, src: src, alt: alt });
   img.addEventListener("error", function () { img.classList.add("is-broken"); });
@@ -541,6 +549,7 @@ function renderCover() {
   screen.append(contours());
   var stage = el("div", { class: "stage center" });
   stage.append(
+    brandMark(false),
     el("p", { class: "kicker", text: "Clausura" }),
     el("h1", { class: "display-lg", text: GROUP_NAME }),
     el("p", { class: "lede", text: "El primer año del grupo de vida Joven, en historias." }),
@@ -558,7 +567,7 @@ function renderLoading() {
   var screen = screenOf("dark");
   screen.append(contours());
   var stage = el("div", { class: "stage center" });
-  stage.append(el("p", { class: "lede", text: state.loadingLabel }));
+  stage.append(brandMark(true), el("p", { class: "lede", text: state.loadingLabel }));
   screen.append(stage);
   return screen;
 }
@@ -745,6 +754,7 @@ function introStage() {
   var name = clean(state.profile.name, NAME_MAX);
   var stage = el("div", { class: "stage center" });
   stage.append(
+    brandMark(true),
     el("p", { class: "kicker", text: "Clausura" }),
     el("h1", { class: displaySize(name) + " word-mark", text: name }),
     el("p", { class: "lede", text: "Esto es lo que quedó del primer año del grupo de vida Joven." }),
@@ -798,7 +808,10 @@ function tradingCard() {
   return el("article", { class: "trading-card card-shell" }, [
     el("img", { src: PHOTOS.stairs, alt: "Grupo reunido en la escalera." }),
     el("div", { class: "card-copy" }, [
-      el("p", { class: "kicker", text: GROUP_NAME }),
+      el("div", { class: "card-brand" }, [
+        brandMark(true),
+        el("p", { class: "kicker", text: GROUP_NAME })
+      ]),
       el("h2", { text: clean(profile.name, NAME_MAX) }),
       el("p", { class: "lede", text: clean(profile.word, WORD_MAX) })
     ])
@@ -938,6 +951,7 @@ function readerStage(step) {
   var stage = el("div", { class: "stage center" });
   if (step.type === "empty") {
     stage.append(
+      brandMark(true),
       el("h1", { class: "display-sm", text: emptyCopy() }),
       el("button", { class: "primary", type: "button", "data-action": "cover", text: "Volver al inicio" })
     );
@@ -964,6 +978,7 @@ function readerStage(step) {
   }
   var total = step.total;
   stage.append(
+    brandMark(true),
     el("p", { class: "kicker", text: GROUP_NAME }),
     el("h1", { class: "display-md", text: "Esto lo escribimos juntos" }),
     el("p", { class: "lede", text: total === 1 ? "1 mensaje en la mesa" : total + " mensajes en la mesa" }),
@@ -1181,24 +1196,27 @@ function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
 
 function drawCard(profile) {
   return document.fonts.ready.then(function () {
-    return loadImage(PHOTOS.stairs);
-  }).then(function (img) {
+    return Promise.all([loadImage(PHOTOS.stairs), loadImage(LOGO)]);
+  }).then(function (images) {
+    var img = images[0];
+    var logo = images[1];
     var canvas = document.createElement("canvas");
     canvas.width = 1080;
     canvas.height = 1440;
     var ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#1c3d30";
+    ctx.fillStyle = "#7c1e2c";
     ctx.fillRect(0, 0, 1080, 1440);
     var targetH = 820;
     var scale = Math.max(1080 / img.width, targetH / img.height);
     var w = img.width * scale;
     var h = img.height * scale;
     ctx.drawImage(img, (1080 - w) / 2, (targetH - h) / 2, w, h);
-    ctx.fillStyle = "#1c3d30";
+    ctx.fillStyle = "#7c1e2c";
     ctx.fillRect(0, 820, 1080, 620);
-    ctx.fillStyle = "#f6f0e6";
+    ctx.drawImage(logo, 72, 858, 72, 72);
+    ctx.fillStyle = "#f8f1e8";
     ctx.font = "600 28px Outfit, sans-serif";
-    ctx.fillText("GRUPO DE VIDA", 72, 920);
+    ctx.fillText("GRUPO DE VIDA", 164, 906);
     ctx.font = "560 78px Fraunces, Georgia, serif";
     wrapCanvasText(ctx, clean(profile.name, NAME_MAX), 72, 1020, 936, 84, 2);
     ctx.font = "italic 560 92px Fraunces, Georgia, serif";
@@ -1306,6 +1324,8 @@ function preloadPhotos() {
     var img = new Image();
     img.src = PHOTOS[key];
   });
+  var logo = new Image();
+  logo.src = LOGO;
 }
 
 state.profile = loadProfile();

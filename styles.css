@@ -1,12 +1,12 @@
 :root {
-  --ink: #1b140f;
-  --cream: #f6f0e6;
-  --paper: #f3ecdf;
-  --green: #1c3d30;
-  --wood: #4a2c22;
-  --night: #141a17;
-  --gold: #e7b15a;
-  --line: rgba(246, 240, 230, 0.32);
+  --ink: #1c1214;
+  --cream: #f8f1e8;
+  --paper: #f4ebe3;
+  --green: #7c1e2c;
+  --wood: #4c1822;
+  --night: #16090d;
+  --gold: #e8c17a;
+  --line: rgba(248, 241, 232, 0.34);
   color-scheme: dark;
 }
 
@@ -46,11 +46,28 @@ button { cursor: pointer; }
   overflow: auto;
 }
 
-.theme-dark { background: radial-gradient(900px 480px at 85% -10%, rgba(63, 107, 82, 0.42), transparent 55%), var(--night); color: var(--cream); }
-.theme-green { background: radial-gradient(700px 480px at 100% 0%, rgba(231, 177, 90, 0.16), transparent 46%), var(--green); color: var(--cream); }
-.theme-wood { background: radial-gradient(800px 420px at 0% 100%, rgba(231, 177, 90, 0.18), transparent 50%), var(--wood); color: var(--cream); }
-.theme-paper { background: radial-gradient(1100px 480px at 8% -10%, rgba(138, 75, 50, 0.16), transparent 52%), var(--paper); color: var(--ink); color-scheme: light; }
-.has-photo { background: #100e0c; }
+.theme-dark { background: radial-gradient(920px 520px at 82% -12%, rgba(177, 14, 16, 0.5), transparent 58%), radial-gradient(680px 380px at 0% 110%, rgba(232, 193, 122, 0.1), transparent 46%), var(--night); color: var(--cream); }
+.theme-green { background: radial-gradient(720px 480px at 100% 0%, rgba(232, 193, 122, 0.22), transparent 48%), var(--green); color: var(--cream); }
+.theme-wood { background: radial-gradient(800px 440px at 0% 100%, rgba(232, 193, 122, 0.16), transparent 52%), var(--wood); color: var(--cream); }
+.theme-paper { background: radial-gradient(1100px 480px at 8% -10%, rgba(140, 28, 40, 0.14), transparent 54%), var(--paper); color: var(--ink); color-scheme: light; }
+.has-photo { background: #12080a; }
+
+.brand-mark {
+  display: block;
+  width: 4.25rem;
+  height: 4.25rem;
+  object-fit: contain;
+}
+
+.brand-mark.is-sm { width: 2.35rem; height: 2.35rem; }
+
+.card-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.card-brand .brand-mark { width: 1.65rem; height: 1.65rem; }
 
 .contours {
   position: absolute;
@@ -384,7 +401,7 @@ textarea.field { min-height: 7.5rem; resize: vertical; font-size: 1.28rem; }
   border-radius: 28px;
   background: #fffdf8;
   color: var(--ink);
-  box-shadow: 0 22px 55px rgba(74, 44, 34, 0.16);
+  box-shadow: 0 22px 55px rgba(76, 24, 34, 0.16);
 }
 
 .theme-green .stat-card,
@@ -433,16 +450,16 @@ textarea.field { min-height: 7.5rem; resize: vertical; font-size: 1.28rem; }
   border-radius: 18px;
   background: var(--green);
   color: var(--cream);
-  box-shadow: 0 18px 50px rgba(20, 14, 10, 0.22);
+  box-shadow: 0 18px 50px rgba(28, 8, 12, 0.28);
 }
 
-.trading-card img {
+.trading-card > img {
   display: block;
   width: 100%;
   height: auto;
   max-height: 42dvh;
   object-fit: contain;
-  background: #10241c;
+  background: #2a1016;
 }
 
 .trading-card .card-copy { padding: 1rem 1.05rem 1.15rem; }
@@ -545,7 +562,7 @@ textarea.field { min-height: 7.5rem; resize: vertical; font-size: 1.28rem; }
   .stat-hero.is-zero { font-size: 5.5rem; }
   .print-photo { max-height: 46dvh; }
   .display-lg { font-size: 2.7rem; }
-  .trading-card img { max-height: 28dvh; }
+  .trading-card > img { max-height: 28dvh; }
   .field { font-size: 1.35rem; }
 }
 
