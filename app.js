@@ -152,11 +152,8 @@ function joinLabels(labels) {
   return labels.slice(0, -1).join(", ") + " y " + labels[labels.length - 1];
 }
 
-function scriptUrl() {
-  var url = window.MESA_CONFIG && window.MESA_CONFIG.scriptUrl ? String(window.MESA_CONFIG.scriptUrl).trim() : "";
-  if (!url || url.indexOf("PEGAR") !== -1) return "";
-  return url;
-}
+var MESA_FILE = "mesa.txt";
+var MESA_CAP = 500;
 
 function blankProfile() {
   return { id: makeId(), name: "", word: "", moment: "", keeping: "", message: "", messageCreatedAt: "" };
@@ -221,43 +218,128 @@ function normalizeEntry(raw) {
   };
 }
 
-function withAction(url, action, payload) {
-  var join = url.indexOf("?") === -1 ? "?" : "&";
-  var next = url + join + "action=" + encodeURIComponent(action) + "&t=" + Date.now();
-  if (payload) next += "&payload=" + encodeURIComponent(payload);
-  return next;
-}
-
-function getJson(url) {
+function getText(url) {
   var controller = new AbortController();
   var timer = setTimeout(function () { controller.abort(); }, 8000);
   return fetch(url, { method: "GET", cache: "no-store", signal: controller.signal })
-    .then(function (response) { return response.text(); })
-    .then(function (text) { return JSON.parse(text); })
+    .then(function (response) {
+      if (!response.ok) throw new Error("bad status");
+      return response.text();
+    })
     .finally(function () { clearTimeout(timer); });
 }
 
+function parseMesa(text) {
+  var source = String(text || "").replace(/^\uFEFF/, "");
+  if (source.indexOf("---") === 0) source = "\n" + source;
+  var parts = source.split(/\r?\n---\r?\n/);
+  var entries = [];
+  parts.forEach(function (part, index) {
+    if (index === 0 && part.indexOf("id: ") === -1) return;
+    var entry = parseMesaBlock(part);
+    if (entry) entries.push(entry);
+  });
+  if (entries.length > MESA_CAP) entries = entries.slice(entries.length - MESA_CAP);
+  entries.sort(function (a, b) {
+    return String(a.createdAt).localeCompare(String(b.createdAt)) || a.name.localeCompare(b.name, "es");
+  });
+  return entries;
+}
+
+function parseMesaBlock(part) {
+  var lines = String(part || "").replace(/^\r?\n/, "").split(/\r?\n/);
+  var fields = {};
+  var i = 0;
+  for (; i < lines.length; i += 1) {
+    if (lines[i] === "") {
+      i += 1;
+      break;
+    }
+    var match = /^(id|name|word|at|updated):\s?(.*)$/.exec(lines[i]);
+    if (!match) return null;
+    fields[match[1]] = match[2];
+  }
+  return normalizeEntry({
+    id: fields.id,
+    name: fields.name,
+    word: fields.word,
+    message: lines.slice(i).join("\n").replace(/\s+$/, ""),
+    createdAt: fields.at,
+    updatedAt: fields.updated
+  });
+}
+
+function mesaMessageLines(message) {
+  return String(message || "").split(/\r?\n/).map(function (line) {
+    return line === "---" ? " ---" : line;
+  }).join("\n");
+}
+
+function serializeMesa(entries) {
+  var chunks = [
+    "# Mesa messages. One block per person.",
+    "# id, name, word, at, updated, then a blank line, then the message.",
+    "# Delete a block to keep it out of the reading."
+  ];
+  entries.forEach(function (entry) {
+    chunks.push([
+      "---",
+      "id: " + entry.id,
+      "name: " + entry.name,
+      "word: " + entry.word,
+      "at: " + (entry.createdAt || ""),
+      "updated: " + (entry.updatedAt || ""),
+      "",
+      mesaMessageLines(entry.message)
+    ].join("\n"));
+  });
+  return chunks.join("\n") + "\n";
+}
+
 function loadMesa() {
-  var url = scriptUrl();
-  if (!url) return Promise.resolve({ status: "unconfigured", entries: [] });
-  return getJson(withAction(url, "list")).then(function (data) {
-    if (!data || data.ok !== true || !Array.isArray(data.entries)) return { status: "error", entries: [] };
-    return { status: "ok", entries: data.entries.map(normalizeEntry).filter(Boolean) };
+  return getText(MESA_FILE + "?t=" + Date.now()).then(function (text) {
+    return { status: "ok", entries: parseMesa(text) };
   }).catch(function () {
     return { status: "error", entries: [] };
   });
 }
 
-function publishEntry() {
-  var url = scriptUrl();
-  var entry = localEntry();
-  if (!url || !entry || !entry.word) return Promise.resolve({ ok: false, reason: url ? "invalid" : "unconfigured" });
-  var payload = JSON.stringify({ id: entry.id, name: entry.name, word: entry.word, message: entry.message });
-  return getJson(withAction(url, "save", payload)).then(function (data) {
-    if (!data || data.ok !== true || !Array.isArray(data.entries)) return { ok: false, reason: "error" };
-    return { ok: true, entries: data.entries.map(normalizeEntry).filter(Boolean) };
+function putMesa(text) {
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, 8000);
+  return fetch(MESA_FILE, {
+    method: "PUT",
+    cache: "no-store",
+    headers: { "Content-Type": "text/plain;charset=UTF-8" },
+    body: text,
+    signal: controller.signal
+  }).then(function (response) {
+    return response.ok;
   }).catch(function () {
-    return { ok: false, reason: "error" };
+    return false;
+  }).finally(function () { clearTimeout(timer); });
+}
+
+function publishEntry() {
+  var entry = localEntry();
+  if (!entry || !entry.word) return Promise.resolve({ ok: false, reason: "invalid" });
+  return loadMesa().then(function (result) {
+    if (result.status !== "ok") return { ok: false, reason: "error" };
+    var now = new Date().toISOString();
+    var next = result.entries.filter(function (item) { return item.id !== entry.id; });
+    next.push({
+      id: entry.id,
+      name: entry.name,
+      word: entry.word,
+      message: entry.message,
+      createdAt: entry.createdAt || now,
+      updatedAt: now
+    });
+    next = parseMesa(serializeMesa(next));
+    return putMesa(serializeMesa(next)).then(function (saved) {
+      if (!saved) return { ok: false, reason: "error" };
+      return { ok: true, entries: next };
+    });
   });
 }
 
@@ -1058,11 +1140,6 @@ function sendMessage() {
     state.screen = "reader";
     render();
   };
-  if (!scriptUrl()) {
-    state.mesaStatus = "unconfigured";
-    finish(false);
-    return;
-  }
   publishEntry().then(function (result) {
     if (result.ok) {
       state.entries = result.entries;

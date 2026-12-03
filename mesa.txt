@@ -1,0 +1,3 @@
+# Mesa messages. One block per person.
+# id, name, word, at, updated, then a blank line, then the message.
+# Delete a block to keep it out of the reading.

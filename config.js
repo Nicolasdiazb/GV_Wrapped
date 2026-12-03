@@ -1,6 +1,4 @@
-// Paste the deployed Apps Script web app URL into scriptUrl.
-// Leave it empty until the sheet is published. The personal story still works.
+// Shared mesa text is mesa.txt in this repository. Every device reads that file.
 window.MESA_CONFIG = {
-  groupName: "Grupo de vida",
-  scriptUrl: ""
+  groupName: "Grupo de vida"
 };

@@ -1,12 +1,13 @@
 /**
- * Bound to the Google Sheet that stores the mesa.
+ * Old Google Sheet web app. The page does not call this file.
+ * Shared messages are the blocks in mesa.txt.
  *
- * Setup:
+ * Setup if you still want the sheet copy:
  * 1. Create a Google Sheet.
  * 2. Extensions > Apps Script, and replace the default file with this script.
  * 3. Deploy > New deployment > Web app.
  * 4. Execute as: Me. Who has access: Anyone.
- * 5. Copy the web app URL into config.js as scriptUrl.
+ * 5. The page reads mesa.txt, not this deployment.
  *
  * The page calls this web app with GET. A browser POST follows a redirect
  * that drops the payload, so both list and save go through doGet.

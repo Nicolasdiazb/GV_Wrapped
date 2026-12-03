@@ -13,10 +13,11 @@ Copy this whole `grupo-wrapped` folder. It is a static site. There is no build, 
 ```
 grupo-wrapped/
   index.html      page shell, Spanish, noindex
-  config.js       group name and the Apps Script URL
+  config.js       group name
   app.js          story, questions, mesa client
   styles.css
-  mesa.gs         paste into Google Apps Script (not served to the browser)
+  mesa.txt        shared messages, one block per person
+  mesa.gs         old Google Sheet script, not called by the page
   photos/         eight JPEGs used by the story
   README.md
 ```
@@ -27,34 +28,30 @@ Do not publish the parent desktop folder. It has unrelated files.
 
 Open `index.html` through any static host. A `file://` open is a poor check: fonts and the mesa request behave differently.
 
-Until `config.js` has a `scriptUrl`, the personal story still works. "Leer la mesa" then shows only the message saved on that phone, plus a note that the shared mesa is not connected.
+The personal story works with or without shared messages. "Leer la mesa" reads `mesa.txt`.
 
-## Publish the shared mesa
+## Shared mesa
 
-The shared store is a Google Sheet plus the script in `mesa.gs`.
+`mesa.txt` is the shared store. The page loads it, so every device sees the same blocks.
 
-1. Create a Google Sheet.
-2. Extensions > Apps Script, and replace the default file with `mesa.gs`.
-3. Deploy > New deployment > Web app.
-4. Execute as: Me. Who has access: Anyone.
-5. Paste the web app URL into `config.js`:
+```
+---
+id: 123e4567-e89b-12d3-a456-426614174000
+name: Ana
+word: casa
+at: 2026-12-03T21:40:00.000Z
+updated: 2026-12-03T21:40:00.000Z
 
-```js
-window.MESA_CONFIG = {
-  groupName: "Grupo de vida",
-  scriptUrl: "https://script.google.com/macros/s/.../exec"
-};
+El mensaje
 ```
 
-The browser only uses GET. A browser POST follows a redirect and drops the body, so list and save both go through `doGet` (`action=list` and `action=save`). The script also implements `doPost`. It locks writes, stores text as plain text (`@`) so a cell cannot run as a formula, and caps the sheet at 500 rows.
+One block per person. `id` matches `[A-Za-z0-9-]{8,60}`. Name, word, and message are trimmed to 40, 24, and 240 characters. Delete a block to keep it out of the reading. The same browser updates its own block. The id lives in `localStorage` under `gv-wrapped-profile`. The file is capped at 500 blocks.
 
-Columns: `id`, `name`, `word`, `message`, `createdAt`, `updatedAt`. Delete a row to keep it out of the closing reading.
-
-Same browser updates its own row. The id lives in `localStorage` under `gv-wrapped-profile`.
+GitHub Pages only serves the file. A phone cannot save a new block back into the repository. Until that block is in `mesa.txt` on `main`, the page keeps the message on that phone and says it could not be saved to the shared mesa.
 
 ## What is shared and what stays on the phone
 
-Shared mesa columns are only name, word, and message.
+Shared mesa fields are only name, word, and message.
 
 These answers never leave the device:
 
@@ -139,6 +136,4 @@ Live URL: https://nicolasdiazb.github.io/GV_Wrapped/
 
 Paths in `index.html` and `app.js` are relative (`styles.css`, `photos/...`), so they resolve under `/GV_Wrapped/`.
 
-`mesa.gs` does not need to be on the web server. It only has to be deployed in Apps Script, and `config.js` has to point at that deployment. Until `scriptUrl` is set, the personal story still works and the shared mesa stays disconnected.
-
-After changing `mesa.gs`, create a new Apps Script deployment (or a new version). An old `/exec` URL keeps serving the previous version until you deploy again.
+`mesa.txt` is served with the rest of the site. `mesa.gs` is not called.
